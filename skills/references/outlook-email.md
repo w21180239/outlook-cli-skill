@@ -56,6 +56,14 @@ Returns HTTP 202 (no body).
 
 ## 5. Reply
 
+Multi-line reply: use the script. It builds an HTML draft (paragraphs + `<br>`, quoted original kept), prints the draft id, and sends unless `--no-send`:
+
+```bash
+scripts/reply-text.sh <message-id> body.txt [--all] [--no-send]
+```
+
+`comment` loses every line break when the original is HTML (most external mail), so the body arrives as one paragraph. Use it only for one-line replies:
+
 ```bash
 outlook-auth api POST '/messages/{id}/reply' -d '{"comment": "Reply text here"}'
 ```
