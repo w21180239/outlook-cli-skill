@@ -62,6 +62,8 @@ Multi-line reply: use the script. It builds an HTML draft (paragraphs + `<br>`, 
 scripts/reply-text.sh <message-id> body.txt [--all] [--no-send]
 ```
 
+For sensitive or external mail, run with `--no-send` and let the user check the draft in Outlook before sending; inspect the draft HTML (GET body) first. Incident 2026-11-12: a reply sent via `comment` lost its line breaks.
+
 `comment` loses every line break when the original is HTML (most external mail), so the body arrives as one paragraph. Use it only for one-line replies:
 
 ```bash
