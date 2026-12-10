@@ -91,6 +91,7 @@ Graph API returns all timestamps in UTC. **Convert to NZ local time for display*
 ## Reading Emails — Behavioral Rules
 
 - **Always check attachments:** After reading an email, check `hasAttachments` field. If `true`, list attachments and read relevant ones (PDFs, docs). Key information (addresses, instructions, deadlines) is often in attachments, not the body.
+- **Download attachments via `contentBytes` only:** `outlook-auth api GET /messages/{id}/attachments/{attId}`, then base64-decode `contentBytes`. `outlook-auth attach` uploads to drafts, and `.../$value` binary is printed as text and corrupted (49996 bytes became 83687).
 - For action-oriented emails (government letters, contracts, booking confirmations, delivery notices): always read attachments before reporting conclusions.
 
 ## Cross-machine config
