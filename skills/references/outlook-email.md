@@ -36,76 +36,13 @@ outlook-auth api GET '/messages/{id}?$select=id,subject,from,toRecipients,ccReci
 
 ---
 
-## 4. Send Email
+## 4. Draft, reply, forward and send
 
-```bash
-outlook-auth api POST /sendMail -d '{
-  "message": {
-    "subject": "Subject here",
-    "body": {"contentType": "HTML", "content": "<p>Body here</p>"},
-    "toRecipients": [{"emailAddress": {"address": "to@example.com"}}],
-    "ccRecipients": [],
-    "bccRecipients": []
-  }
-}'
-```
-
-Returns HTTP 202 (no body).
+Follow [Draft and verify before sending](../SKILL.md#draft-and-verify-before-sending) for `draft.py new`, `reply`, `reply --all`, `forward`, `check` and `send`. Add attachments before sending with `outlook-auth attach DRAFT_ID /path/to/file.pdf`. Replies and forwards retain the quoted original.
 
 ---
 
-## 5. Reply
-
-Multi-line reply: use the script. It builds an HTML draft (paragraphs + `<br>`, quoted original kept), prints the draft id, and sends unless `--no-send`:
-
-```bash
-scripts/reply-text.sh <message-id> body.txt [--all] [--no-send]
-```
-
-For sensitive or external mail, run with `--no-send` and let the user check the draft in Outlook before sending; inspect the draft HTML (GET body) first. Incident 2026-11-12: a reply sent via `comment` lost its line breaks.
-
-`comment` loses every line break when the original is HTML (most external mail), so the body arrives as one paragraph. Use it only for one-line replies:
-
-```bash
-outlook-auth api POST '/messages/{id}/reply' -d '{"comment": "Reply text here"}'
-```
-
----
-
-## 6. Reply All
-
-```bash
-outlook-auth api POST '/messages/{id}/replyAll' -d '{"comment": "Reply text here"}'
-```
-
----
-
-## 7. Forward
-
-```bash
-outlook-auth api POST '/messages/{id}/forward' -d '{
-  "comment": "FYI",
-  "toRecipients": [{"emailAddress": {"address": "to@example.com"}}]
-}'
-```
-
----
-
-## 8. Create Draft
-
-```bash
-outlook-auth api POST /messages -d '{
-  "subject": "Draft subject",
-  "body": {"contentType": "HTML", "content": "<p>Draft body</p>"},
-  "toRecipients": [{"emailAddress": {"address": "to@example.com"}}]
-}'
-```
-
-Reply draft: `outlook-auth api POST '/messages/{id}/createReply' -d '{}'`
-
----
-
-## 9. Delete Email
+## 5. Delete Email
 
 ```bash
 outlook-auth api DELETE '/messages/{id}'
@@ -115,7 +52,7 @@ Returns HTTP 204. Moves to Deleted Items.
 
 ---
 
-## 10. Move Email
+## 6. Move Email
 
 ```bash
 outlook-auth api POST '/messages/{id}/move' -d '{"destinationId": "archive"}'
@@ -125,7 +62,7 @@ Well-known folders: `inbox`, `drafts`, `sentitems`, `deleteditems`, `archive`
 
 ---
 
-## 11. Mark as Read / Unread
+## 7. Mark as Read / Unread
 
 ```bash
 outlook-auth api PATCH '/messages/{id}' -d '{"isRead": true}'
@@ -134,7 +71,7 @@ outlook-auth api PATCH '/messages/{id}' -d '{"isRead": false}'
 
 ---
 
-## 12. Flag Email
+## 8. Flag Email
 
 ```bash
 outlook-auth api PATCH '/messages/{id}' -d '{"flag": {"flagStatus": "flagged"}}'
@@ -144,7 +81,7 @@ Values: `notFlagged`, `flagged`, `complete`
 
 ---
 
-## 13. Categorize Email
+## 9. Categorize Email
 
 ```bash
 outlook-auth api PATCH '/messages/{id}' -d '{"categories": ["Blue Category", "Red Category"]}'
@@ -154,7 +91,7 @@ Empty array `[]` clears all categories.
 
 ---
 
-## 14. Archive Email
+## 10. Archive Email
 
 ```bash
 outlook-auth api POST '/messages/{id}/move' -d '{"destinationId": "archive"}'
@@ -162,7 +99,7 @@ outlook-auth api POST '/messages/{id}/move' -d '{"destinationId": "archive"}'
 
 ---
 
-## 15. Batch Process
+## 11. Batch Process
 
 Loop over message IDs. Example — mark multiple as read:
 
@@ -174,47 +111,16 @@ done
 
 ---
 
-## 16. Reply Draft Workflow
-
-Create a reply with custom body and attachments:
-
-```bash
-# Step 1: Create reply draft
-outlook-auth api POST '/messages/{original-id}/createReply' -d '{}'
-
-# Step 2: Update draft body (use -d @file for large HTML content)
-outlook-auth api PATCH '/messages/{draft-id}' -d '{"body":{"contentType":"HTML","content":"<p>Reply here</p>"}}'
-# For large bodies:
-outlook-auth api PATCH '/messages/{draft-id}' -d @body.json
-
-# Step 3: Add attachments
-outlook-auth attach {draft-id} /path/to/file.pdf
-outlook-auth attach {draft-id} /path/to/image.png --name "Screenshot.png"
-
-# Step 4: Send the draft
-outlook-auth api POST '/messages/{draft-id}/send'
-```
-
-- `createReply` pre-populates recipients and quoted original.
-- Use `createReplyAll` instead to reply all.
-- PATCH replaces the entire body — include quoted original if needed.
-- The draft stays in Drafts folder until sent.
-
----
-
-## 17. Scheduled Send (deferred delivery)
+## 12. Scheduled Send (deferred delivery)
 
 Set `PidTagDeferredSendTime` (`SystemTime 0x3FEF`, UTC) on the draft, then `/send`. The server holds the message and sends it at that time. Verified on an outlook.com account (2026-09-25): sent at the exact deferred second, in the inbox ~20s later.
 
 ```bash
-# New message
-outlook-auth api POST '/messages' -d '{"subject":"...","body":{"contentType":"HTML","content":"..."},"toRecipients":[{"emailAddress":{"address":"a@b.com"}}],"singleValueExtendedProperties":[{"id":"SystemTime 0x3FEF","value":"2026-09-28T01:00:00Z"}]}'
-
-# Existing draft (e.g. from createReply)
+# Use the draft ID from draft.py
 outlook-auth api PATCH '/messages/{draft-id}' -d '{"singleValueExtendedProperties":[{"id":"SystemTime 0x3FEF","value":"2026-09-28T01:00:00Z"}]}'
 
 # Queue it
-outlook-auth api POST '/messages/{draft-id}/send'
+python -I "$HOME/.claude/skills/outlook/scripts/draft.py" send --draft-id "DRAFT_ID"
 
 # Verify: still isDraft=true, in Drafts, property set
 outlook-auth api GET "/messages/{draft-id}?\$select=isDraft,parentFolderId&\$expand=singleValueExtendedProperties(\$filter=id%20eq%20'SystemTime%200x3FEF')"

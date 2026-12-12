@@ -7,9 +7,26 @@ description: Use when the user wants to read, send, search, or manage Outlook em
 
 > **Personal mailbox only.** This skill and `outlook-auth login` reach the user's **personal** mailbox. Never use them for work email; use the work tenant's own connector instead. `outlook-auth login` needs a browser and hangs inside a subagent, so in subagent prompts about work email name the work connector explicitly and forbid this skill. If `references/environment.local.md` exists, read it for this machine's routing.
 
-## Overview
+## Draft and verify before sending
 
-Microsoft Graph API-based Outlook integration for reading, sending, searching, and managing mail, folders, attachments, and inbox rules. Operates on the authenticated user's mailbox via the `outlook-auth` CLI wrapper.
+Always use `draft.py` for multi-paragraph drafts, replies, forwards and sends. Graph can strip line breaks from multiline `comment`. Never use it for multiline text or verify with `bodyPreview`, which flattens whitespace.
+
+Write UTF-8 `body.txt` with blank lines between paragraphs, single breaks for `<br>` and `**bold**`. In Bash or PowerShell (use `python3` on macOS) choose one draft command.
+
+```sh
+python -I "$HOME/.claude/skills/outlook/scripts/draft.py" new --to to@example.com --cc cc@example.com --subject "Subject" --body-file body.txt
+python -I "$HOME/.claude/skills/outlook/scripts/draft.py" reply --message-id "MESSAGE_ID" --body-file body.txt
+python -I "$HOME/.claude/skills/outlook/scripts/draft.py" forward --message-id "MESSAGE_ID" --to to@example.com --body-file body.txt
+python -I "$HOME/.claude/skills/outlook/scripts/draft.py" check --draft-id "DRAFT_ID" --body-file body.txt
+```
+
+Repeat `--to` or `--cc` for more recipients. Add `--all` to reply to all. Expect `DRAFT_OK <id> <paragraphs>` after HTML readback. On `DRAFT_BAD`, stop and inspect the draft.
+
+Only after explicit approval, send with a fresh readback against the last verified HTML digest on this machine. Run `check` first if the digest is missing or the draft changed.
+
+```sh
+python -I "$HOME/.claude/skills/outlook/scripts/draft.py" send --draft-id "DRAFT_ID"
+```
 
 ## Quick Start
 
